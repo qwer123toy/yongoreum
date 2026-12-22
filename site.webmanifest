@@ -1,0 +1,17 @@
+{
+  "name": "용오름",
+  "short_name": "용오름",
+  "description": "자개 이십육만 조각으로 지은 용 한 마리가 당신의 손끝을 따라 못에서 별까지 오릅니다.",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0807",
+  "theme_color": "#0a0807",
+  "icons": [
+    { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "assets/icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

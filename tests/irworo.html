@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>일월오봉도 층 그림 시험</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; background: #050608; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  p { position: fixed; left: 16px; bottom: 12px; margin: 0; font: 13px/1.6 system-ui, sans-serif; color: #e6d9b4; text-shadow: 0 0 5px #000, 0 0 5px #000; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<p id="note" role="status">일월오봉도를 그리는 중입니다.</p>
+<script type="module">
+import { paintIrworo } from '../js/world/irworo-art.js';
+
+const VERT = `#version 300 es
+in vec2 corner;
+uniform vec4 quad, box;
+uniform vec3 view;
+out vec2 uv, world;
+void main() {
+  world = quad.xy + corner * quad.zw;
+  uv = (world - box.xy) / box.zw;
+  gl_Position = vec4((world - vec2(1200., 600.)) * view.z * 2. / view.xy * vec2(1., -1.), 0., 1.);
+}`;
+
+const FRAG = `#version 300 es
+precision highp float;
+in vec2 uv, world;
+uniform sampler2D art, relief;
+uniform vec2 texel, light;
+uniform float time;
+uniform bool water;
+out vec4 color;
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f *= f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+
+void main() {
+  vec4 c = texture(art, uv);
+  if (c.a < .004) discard;
+  float h = texture(relief, uv).r;
+  if (water) {
+    color = vec4(c.rgb * (.72 + .5 * noise(vec2(uv.x * 46., h * 9. - time * 1.4))), c.a);
+    return;
+  }
+  vec2 slope = vec2(texture(relief, uv + vec2(texel.x, 0)).r - texture(relief, uv - vec2(texel.x, 0)).r,
+                    texture(relief, uv + vec2(0, texel.y)).r - texture(relief, uv - vec2(0, texel.y)).r);
+  vec3 n = normalize(vec3(-slope * 1.4, 1.));
+  vec3 l = normalize(vec3((light - world) / 620., .62));
+  float lit = max(dot(n, l), 0.), glint = pow(max(dot(n, normalize(l + vec3(0, 0, 1))), 0.), 70.);
+  vec3 pearl = .5 + .5 * cos(6.2832 * (vec3(0., .33, .67) + dot(n.xy, vec2(.9, .6)) + dot(world, vec2(.0021, .0013))));
+  color = vec4(c.rgb * (.5 + .72 * lit) * mix(vec3(1), .72 + .56 * pearl, .3) + (.35 + pearl) * glint * h * .34 * c.a, c.a);
+}`;
+
+const query = new URLSearchParams(location.search);
+const canvas = document.getElementById('view'), note = document.getElementById('note');
+const link = (flat) => ` <a href="?flat=${flat}">${flat ? '빛 없는 그림 보기' : '빛과 깊이 켜기'}</a>`;
+
+// 세로 화면에서는 가운데 45%만 보이므로 해·달·소나무·기슭 바위를 안으로 당긴다. 구름도 조금 당겨야 꼬리가 해와 달을 긋지 않는다
+function frame() {
+  const w = canvas.width = Math.round(innerWidth * devicePixelRatio), h = canvas.height = Math.round(innerHeight * devicePixelRatio);
+  const k = Math.min(Math.max(w / 2400, h / 1200), w / 1080), half = w / k / 2;
+  const pull = ({ kind, x, w: lw }) => {
+    const side = x + lw / 2 < 1200 ? 1 : -1;
+    if (kind === 'sun' || kind === 'moon') return side * Math.max(0, 640 - half);
+    if (kind === 'pine' || kind === 'rock') return side * Math.max(0, 1200 - half) * 0.5;
+    if (kind === 'cloud') return side * Math.max(0, 1200 - half) * 0.09;
+    return 0;
+  };
+  return { w, h, k, half, pull };
+}
+
+function drawFlat(layers) {
+  const { w, h, k, pull } = frame(), g = canvas.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.setTransform(k, 0, 0, k, w / 2 - 1200 * k, h / 2 - 600 * k);
+  for (const l of layers) g.drawImage(l.color, l.x + pull(l), l.y, l.w, l.h);
+}
+
+function drawLit(gl, layers) {
+  const program = gl.createProgram();
+  for (const [type, source] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  gl.useProgram(program);
+  const at = (name) => gl.getUniformLocation(program, name), corner = gl.getAttribLocation(program, 'corner');
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(corner);
+  gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  const texture = (source, wrap) => {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  };
+  const sheets = layers.map((l) => ({ ...l, art: texture(l.color, l.period), bump: texture(l.relief, l.period), texel: [1 / l.color.width, 1 / l.color.height] }));
+  gl.uniform1i(at('relief'), 1);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+  let view = frame();
+  const mouse = [0.5, 0.28], eye = [0.5, 0.28];
+  addEventListener('resize', () => { view = frame(); });
+  addEventListener('pointermove', (e) => { mouse[0] = e.clientX / innerWidth; mouse[1] = e.clientY / innerHeight; });
+  requestAnimationFrame(function draw(now) {
+    const { w, h, k, half, pull } = view, t = now / 1000;
+    eye.forEach((v, i) => { eye[i] += (mouse[i] - v) * 0.12; });
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0.016, 0.018, 0.026, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform3f(at('view'), w, h, k);
+    gl.uniform2f(at('light'), 1200 + (eye[0] - 0.5) * half * 2, 600 + (eye[1] - 0.5) * h / k);
+    gl.uniform1f(at('time'), t);
+    for (const l of sheets) {
+      const sway = l.period ? Math.sin(t * 0.5 + l.z * 9) * 26 * l.z : 0;
+      const x = l.x + pull(l) + (0.5 - eye[0]) * 90 * l.z + sway, y = l.y + (0.5 - eye[1]) * 36 * l.z;
+      gl.uniform4f(at('box'), x, y, l.w, l.h);
+      if (l.period) gl.uniform4f(at('quad'), 1200 - half, y, half * 2, l.h); else gl.uniform4f(at('quad'), x, y, l.w, l.h);
+      gl.uniform2f(at('texel'), ...l.texel);
+      gl.uniform1i(at('water'), l.kind === 'fall');
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, l.bump);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, l.art);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    requestAnimationFrame(draw);
+  });
+}
+
+function start() {
+  const scale = Number(query.get('scale')) || 1, begun = performance.now();
+  const { layers, error } = paintIrworo({ scale }), took = Math.round(performance.now() - begun);
+  if (error) {
+    note.textContent = error;
+    return;
+  }
+  const flat = query.get('flat') === '1', gl = flat ? null : canvas.getContext('webgl2', { alpha: false });
+  note.textContent = `층 ${layers.length}장을 ${took}ms 만에 그렸습니다(배율 ${scale}).`;
+  if (gl) {
+    drawLit(gl, layers);
+  } else {
+    drawFlat(layers);
+    addEventListener('resize', () => drawFlat(layers));
+  }
+  if (flat || gl) note.insertAdjacentHTML('beforeend', link(flat ? 0 : 1));
+  else note.append(' 이 브라우저에서는 WebGL2를 쓸 수 없어 빛 없는 그림을 보여 드립니다.');
+  document.documentElement.dataset.ready = String(took);
+}
+
+// 안내 글이 먼저 보이도록 한 프레임 양보한 뒤 그린다
+requestAnimationFrame(() => setTimeout(start));
+</script>
+</body>
+</html>

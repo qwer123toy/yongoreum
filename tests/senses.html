@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>감각 시험대 - 손, 숨, 말</title>
+<style>
+  :root { color-scheme: dark; --lacquer: #0c0a09; --panel: #15110f; --line: #3a2e24; --brass: #c9a45c; --nacre: #dfe8e2; --dim: #a39a8c; --red: #e0513a; }
+  * { box-sizing: border-box; }
+  body { margin: 0 auto; max-width: 1180px; padding: 28px 20px 60px; background: var(--lacquer); color: var(--nacre); font: 15px/1.6 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+  h1 { margin: 0 0 4px; font-size: 22px; color: var(--brass); }
+  h2 { margin: 0; font-size: 17px; }
+  p { margin: 0; color: var(--dim); }
+  section { margin-top: 20px; padding: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  header.row, .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  button { font: inherit; padding: 6px 16px; color: var(--lacquer); background: var(--brass); border: 0; border-radius: 6px; cursor: pointer; }
+  button[aria-pressed=true] { background: var(--red); color: #fff; }
+  button:focus-visible { outline: 2px solid var(--nacre); outline-offset: 2px; }
+  button:disabled { opacity: .5; cursor: default; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-top: 14px; }
+  canvas { display: block; width: 100%; background: #000; border-radius: 6px; }
+  figure { margin: 0; }
+  figcaption { margin-top: 6px; font-size: 13px; color: var(--dim); }
+  table { width: 100%; margin-top: 14px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--dim); font-weight: 500; }
+  .scroll { overflow-x: auto; }
+  #gestures { min-height: 1.6em; margin-top: 10px; color: var(--brass); }
+  #said { min-height: 2em; margin-top: 12px; font-size: 24px; color: var(--dim); }
+  #said.final { color: var(--nacre); }
+</style>
+<h1>감각 시험대</h1>
+<p>영상과 숨소리는 이 기기 안에서만 다룹니다. 말은 글자로 바꾸는 동안 브라우저 회사의 서버로 전해질 수 있습니다.</p>
+
+<section>
+  <div class="row"><h2>손</h2><button id="hand-button" aria-pressed="false">카메라 켜기</button><p id="hand-status" role="status">꺼져 있습니다</p></div>
+  <div class="two">
+    <figure><canvas id="mirror" width="640" height="480"></canvas><figcaption>거울처럼 뒤집은 영상. 금빛 네모 안에서만 움직여도 화면 끝까지 닿습니다.</figcaption></figure>
+    <figure><canvas id="stage" width="640" height="480"></canvas><figcaption>화면에서의 자리. 가까울수록 커지고, 쥐면 붉어지고, 집으면 가운데가 빛납니다.</figcaption></figure>
+  </div>
+  <div class="scroll"><table><thead><tr><th>번호<th>손<th>x<th>y<th>z<th>grab<th>pinch<th>open<th>vx<th>vy<th>confidence</tr></thead><tbody id="rows"></tbody></table></div>
+  <p id="gestures" aria-live="polite"></p>
+</section>
+
+<section>
+  <div class="row"><h2>숨</h2><button id="breath-button" aria-pressed="false">마이크 켜기</button><p id="breath-status" role="status">꺼져 있습니다</p></div>
+  <canvas id="wind" width="1120" height="140" style="margin-top: 14px"></canvas>
+</section>
+
+<section>
+  <div class="row"><h2>말</h2><button id="voice-button" aria-pressed="false">듣기</button><p id="voice-status" role="status">꺼져 있습니다</p></div>
+  <p id="said"></p>
+</section>
+
+<script type="module">
+import { Hands, REACH } from '../js/features/hands.js';
+import { Breath } from '../js/features/breath.js';
+import { Voice } from '../js/features/voice.js';
+
+const $ = id => document.getElementById(id);
+const hands = new Hands(), breath = new Breath(), voice = new Voice();
+Object.assign(window, { hands, breath, voice });      // 콘솔에서 만져 보려고
+
+const mirror = $('mirror').getContext('2d'), stage = $('stage').getContext('2d'), wind = $('wind').getContext('2d');
+const BONES = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 10, 11, 12], [9, 13, 14, 15, 16], [13, 17, 18, 19, 20], [0, 17]];
+const events = [], blown = [];
+
+function toggle(name, feature, onText, offText) {
+  const button = $(`${name}-button`), status = $(`${name}-status`);
+  const show = () => { button.setAttribute('aria-pressed', feature.on); button.textContent = feature.on ? offText : onText; };
+  button.onclick = async () => {
+    if (feature.on) {
+      feature.stop();
+      status.textContent = '꺼져 있습니다';
+      show();
+      return;
+    }
+    button.disabled = true;
+    try {
+      await feature.start(text => { status.textContent = text; show(); });
+      if (name === 'breath') status.textContent = '마이크에 대고 후 불어 보세요';
+    } catch (error) {
+      status.textContent = error.message;
+    }
+    button.disabled = false;
+    show();
+  };
+}
+toggle('hand', hands, '카메라 켜기', '카메라 끄기');
+toggle('breath', breath, '마이크 켜기', '마이크 끄기');
+
+$('voice-button').disabled = !Voice.supported;
+if (!Voice.supported) $('voice-status').textContent = '이 브라우저에는 음성 인식이 없습니다';
+$('voice-button').onclick = () => {
+  if (voice.on) { voice.stop(); return; }
+  const button = $('voice-button'), status = $('voice-status'), said = $('said');
+  said.textContent = '';
+  status.textContent = '한 마디 해 보세요';
+  button.textContent = '그만 듣기';
+  button.setAttribute('aria-pressed', true);
+  let trouble = '';
+  voice.start({
+    onText(text, isFinal) { said.textContent = text; said.classList.toggle('final', isFinal); },
+    onError(message) { trouble = message; },
+    onEnd() { status.textContent = trouble || '다 들었습니다'; button.textContent = '듣기'; button.setAttribute('aria-pressed', false); },
+  });
+};
+
+function drawMirror() {
+  mirror.fillStyle = '#000';
+  mirror.fillRect(0, 0, 640, 480);
+  if (!hands.video) return;
+  mirror.save();
+  mirror.scale(-1, 1);
+  mirror.drawImage(hands.video, -640, 0, 640, 480);
+  mirror.restore();
+  const X = x => (REACH.left + x * (REACH.right - REACH.left)) * 640, Y = y => (REACH.top + y * (REACH.bottom - REACH.top)) * 480;
+  mirror.strokeStyle = '#c9a45c';
+  mirror.lineWidth = 1;
+  mirror.strokeRect(X(0), Y(0), X(1) - X(0), Y(1) - Y(0));
+  for (const { points, confidence } of hands.hands) {
+    mirror.globalAlpha = 0.25 + 0.75 * confidence;
+    mirror.lineWidth = 3;
+    mirror.strokeStyle = '#eaf4ee';
+    for (const bone of BONES) {
+      mirror.beginPath();
+      for (const i of bone) mirror.lineTo(X(points[i * 3]), Y(points[i * 3 + 1]));
+      mirror.stroke();
+    }
+    mirror.fillStyle = '#e0513a';
+    for (const i of [4, 8, 12, 16, 20]) mirror.fillRect(X(points[i * 3]) - 4, Y(points[i * 3 + 1]) - 4, 8, 8);
+  }
+  mirror.globalAlpha = 1;
+}
+
+function drawStage(now) {
+  stage.fillStyle = 'rgba(12, 10, 9, .35)';
+  stage.fillRect(0, 0, 640, 480);
+  for (const { x, y, z, grab, pinch } of hands.hands) {
+    const r = 14 + 46 * z;
+    stage.beginPath();
+    stage.arc(x * 640, y * 480, r, 0, 7);
+    stage.fillStyle = `rgb(${201 + 23 * grab}, ${164 - 83 * grab}, ${92 - 34 * grab})`;
+    stage.fill();
+    stage.beginPath();
+    stage.arc(x * 640, y * 480, r * 0.6 * pinch, 0, 7);
+    stage.fillStyle = '#fff';
+    stage.fill();
+  }
+  stage.strokeStyle = '#dfe8e2';
+  stage.lineWidth = 2;
+  for (const { x, y, velocity, at } of events) {
+    const age = (now - at) / 700;
+    if (age > 1) continue;
+    stage.globalAlpha = 1 - age;
+    stage.beginPath();
+    stage.arc(x * 640, y * 480, 20 + 160 * velocity * age, 0, 7);
+    stage.stroke();
+  }
+  stage.globalAlpha = 1;
+}
+
+function drawWind() {
+  wind.fillStyle = '#000';
+  wind.fillRect(0, 0, 1120, 140);
+  wind.fillStyle = '#c9a45c';
+  blown.forEach((level, i) => wind.fillRect(i * 4, 140 - 136 * level, 3, 136 * level + 1));
+}
+
+function frame(now) {
+  hands.update(now);
+  breath.update();
+  const gesture = hands.takeGesture();
+  if (gesture) {
+    events.unshift({ ...gesture, at: now });
+    events.length = Math.min(8, events.length);
+    $('gestures').textContent = events.map(e => `${e.type} ${e.velocity.toFixed(2)}`).join('  /  ');
+  }
+  blown.push(breath.level);
+  if (blown.length > 280) blown.shift();
+  drawMirror();
+  drawStage(now);
+  drawWind();
+  $('rows').innerHTML = hands.hands.map(h => `<tr>${[h.id, h.side, ...[h.x, h.y, h.z, h.grab, h.pinch, h.open, h.vx, h.vy, h.confidence].map(v => v.toFixed(2))].map(v => `<td>${v}`).join('')}</tr>`).join('');
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</html>

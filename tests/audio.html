@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>소리 시험대 - 용오름</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0 auto; max-width: 900px; padding: 24px 20px 60px; background: #0a0907; color: #e9e2d2; font: 15px/1.6 system-ui, sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 14px; margin: 26px 0 8px; color: #c9a45c; }
+  p { margin: 0 0 12px; color: #a99f8b; }
+  button { min-height: 40px; margin: 0 6px 6px 0; padding: 0 14px; border: 1px solid #5d4c2b; border-radius: 4px; background: #17130d; color: inherit; font: inherit; cursor: pointer; }
+  button:hover, button:focus-visible { border-color: #e0bd74; }
+  button.on { background: #7c2a1c; border-color: #d4553b; }
+  label { display: grid; grid-template-columns: 130px 1fr 60px; gap: 12px; align-items: center; margin: 4px 0; }
+  input { width: 100%; accent-color: #c9a45c; }
+  output { font-variant-numeric: tabular-nums; }
+  meter { width: 100%; height: 12px; }
+</style>
+</head>
+<body>
+<h1>소리 시험대</h1>
+<p id="status">아직 꺼져 있습니다. 켜기를 누르면 소리가 시작됩니다.</p>
+<button id="power">소리 켜기</button>
+<button id="tour">처음부터 끝까지 훑기</button>
+
+<h2>스크롤과 상태</h2>
+<label>진행도 <input id="p" type="range" min="0" max="7" step="0.01" value="0"><output>0</output></label>
+<label>기운 모으기 <input id="tension" type="range" min="0" max="1" step="0.01" value="0"><output>0</output></label>
+<label>물에 잠기기 <input id="muffle" type="range" min="0" max="1" step="0.01" value="0"><output>0</output></label>
+<div id="chapters"></div>
+
+<h2>가야금 12줄 (숫자 1~9, 0, -, =)</h2>
+<div id="strings"></div>
+<label>세기 <input id="velocity" type="range" min="0.05" max="1" step="0.01" value="0.7"><output>0.7</output></label>
+<label>밀어 올리기(반음) <input id="bend" type="range" min="0" max="4" step="0.5" value="0"><output>0</output></label>
+
+<h2>편경</h2>
+<div id="bells"></div>
+
+<h2>사건</h2>
+<div id="events"></div>
+
+<h2>크기</h2>
+<label>저음 <meter id="low" max="1"></meter><output>0</output></label>
+<label>중음 <meter id="mid" max="1"></meter><output>0</output></label>
+<label>고음 <meter id="high" max="1"></meter><output>0</output></label>
+<label>전체 <meter id="rms" max="1"></meter><output>0</output></label>
+
+<script type="module">
+import { Sound } from '../js/audio.js';
+
+const sound = window.sound = new Sound();
+const $ = (id) => document.getElementById(id);
+const add = (box, text, run) => {
+  const b = document.createElement('button');
+  b.textContent = text;
+  b.addEventListener('click', run);
+  $(box).append(b);
+  return b;
+};
+const knob = (id, use) => $(id).addEventListener('input', () => { $(id).nextElementSibling.value = $(id).value; use(+$(id).value); });
+
+$('power').addEventListener('click', async () => {
+  if (sound.on) sound.stop(); else await sound.start();
+});
+let tour = 0;
+$('tour').addEventListener('click', () => { tour = tour ? 0 : performance.now(); });
+
+knob('p', () => { tour = 0; });
+knob('tension', (x) => sound.setTension(x));
+knob('muffle', (x) => sound.setMuffle(x));
+knob('velocity', () => {});
+knob('bend', () => {});
+
+const setP = (p) => { $('p').value = p; $('p').nextElementSibling.value = (+p).toFixed(2); };
+['서', '못', '폭포', '용오름', '구름바다', '일월오봉', '청룡', '공방'].forEach((name, i) => add('chapters', name, () => { tour = 0; setP(i); }));
+
+const pluck = (i) => sound.pluck(i, +$('velocity').value, +$('bend').value);
+['시♭2', '미♭3', '파3', '시♭3', '도4', '미♭4', '파4', '솔4', '시♭4', '도5', '미♭5', '파5'].forEach((name, i) => {
+  add('strings', name, () => pluck(i));
+  add('bells', name, () => sound.bell(i));
+});
+addEventListener('keydown', (e) => {
+  const i = '1234567890-='.indexOf(e.key);
+  if (i >= 0 && !e.repeat) pluck(i);
+});
+
+add('events', '가까운 천둥', () => sound.thunder(1, 0));
+add('events', '중간 천둥', () => sound.thunder(1, 0.4));
+add('events', '먼 천둥', () => sound.thunder(0.8, 0.9));
+add('events', '물보라', () => sound.splash(1));
+add('events', '작은 물보라', () => sound.splash(0.4));
+add('events', '자개 터짐', () => sound.burst(1));
+add('events', '자개 잔소리', () => sound.shimmer(1));
+add('events', '용의 노여움', () => sound.roar());
+add('events', '징', () => sound.gong(1));
+add('events', '여린 징', () => sound.gong(0.4));
+add('events', '아리랑', () => { window.arirang = sound.playArirang(); });
+add('events', '아리랑 멈추기', () => sound.stopArirang());
+
+(function frame(now) {
+  if (tour) {
+    const p = Math.min(7, (now - tour) / 15000);
+    setP(p);
+    if (p >= 7) tour = 0;
+  }
+  sound.setProgress(+$('p').value);
+  sound.update();
+  for (const k of ['low', 'mid', 'high', 'rms']) { $(k).value = sound.levels[k]; $(k).nextElementSibling.value = sound.levels[k].toFixed(2); }
+  $('power').textContent = sound.on ? '소리 끄기' : '소리 켜기';
+  $('power').classList.toggle('on', sound.on);
+  $('status').textContent = sound.status || (sound.on ? '소리가 나고 있습니다.' : '꺼져 있습니다. 켜기를 누르면 소리가 시작됩니다.');
+  requestAnimationFrame(frame);
+})(performance.now());
+</script>
+</body>
+</html>

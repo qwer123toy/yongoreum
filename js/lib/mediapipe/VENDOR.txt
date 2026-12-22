@@ -1,0 +1,30 @@
+MediaPipe Tasks Vision 1.5.0 (HandLandmarker) - Apache License 2.0
+================================================================
+
+받은 곳
+  실행 파일  https://registry.npmjs.org/@mediapipe/tasks-vision/-/tasks-vision-1.5.0.tgz
+             sha512-xO/MMBsBGxJAdFMWOh4B95tPC4sP1p7qIYL3M3Is69r/h7/Vc0dfYAj4+MQRXQDG8TwwPzflgldiH/2FGrX6EQ==
+  손 모델    https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+
+원본 그대로인 파일 (sha256)
+  vision_wasm_module_internal.js    359a23ccd39f2f4184bc5938d5788c859eff7f0760c36dc29b5facc3522210c8
+  vision_wasm_module_internal.wasm  9551169cf8ba633aef26ce709ec4fc9084540b119706440f66ce8f967418cf1a
+  hand_landmarker.task              fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
+  LICENSE, NOTICE
+
+고친 파일
+  vision_bundle.mjs
+    원본    841243fae6e875aabc14ee1578edb8ca3eb718aaa2914685dedb9ad198a5e43e
+    고친 뒤 8c4209c604afefc7bc15b0df7f07f39467e3804027acd6c1bc3f2664fd01bacc
+    1. 사용량 통계를 구글로 보내는 부분을 없앴다. function Rh(t,e,r){return new Ih(t,e,r)} -> function Rh(){}
+    2. 통계를 받던 주소 https://odml.pa.googleapis.com/v1/log 를 지웠다.
+    3. 기본 CDN 주소 https://www.gstatic.com/mediapipe/tasks-{task}/1.5.0 를 지웠다.
+    4. 함께 싣지 않은 소스맵 주석(vision_bundle_mjs.js.map)을 지우고, 맨 위에 수정 사실을 적었다.
+  NOTICE 첫머리의 통계 전송 안내는 원본 패키지에 대한 설명이다. 여기 실린 사본은 아무것도 보내지 않는다.
+
+이 사이트에서 쓴 파일
+  hand-worker.js, VENDOR.txt
+
+판을 올릴 때
+  같은 자리를 다시 고치고, js/features/hands.js의 FILES에 적힌 바이트 수를 새 크기로 바꾼다.
+  tests/senses.test.mjs가 바이트 수와 외부 주소가 남았는지를 검사한다.

@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.woff2 binary
+*.bin binary
+*.wasm binary
+*.task binary
+*.png binary
+*.jpg binary
+js/lib/** -text linguist-vendored

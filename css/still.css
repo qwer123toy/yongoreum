@@ -1,0 +1,5 @@
+/* 스크립트를 쓸 수 없을 때: 이야기만 차례로 읽는다 */
+#intro, #climb, #sound, #hint, #tool, #labels, #chest, .colophon, .down { display: none !important; }
+html.wait .copy { opacity: 1 !important; } main section { height: auto !important; padding: 12vh 8vw; } body { background: #0a0807 url(../assets/og.jpg) top center / 100% auto no-repeat; padding-top: 50vw; }
+.copy { position: static !important; visibility: visible !important; --r: 1 !important; writing-mode: horizontal-tb !important; height: auto !important; translate: none !important; mask-image: none !important; display: block !important; opacity: 1 !important; padding: 0 !important; text-align: left !important; }
+.copy h2 { margin-bottom: 14px; }
