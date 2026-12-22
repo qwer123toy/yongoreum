@@ -3,8 +3,13 @@ import { wait } from '../app/dom.js';
 
 const weave = (v, w) => { const n = v.length / w, o = new v.constructor(v.length); for (let j = 0; j < w; j++) for (let i = 0, last = 0; i < n; i++) o[i * w + j] = last += v[j * n + i], last = o[i * w + j]; return o; };
 
-export async function loadCreatures(url) {
-  const pull = async () => { const res = await fetch(url); if (!res.ok) throw new Error('자개 도안을 불러오지 못했습니다'); return new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
+// tell(0..1): 지금까지 받은 몫. 서버가 길이를 알려 주지 않으면 어림한다
+export async function loadCreatures(url, tell = () => {}) {
+  const pull = async () => {
+    const res = await fetch(url); if (!res.ok) throw new Error('자개 도안을 불러오지 못했습니다'); let got = 0; const all = +res.headers.get('content-length') || 85e4;
+    const count = new TransformStream({ transform(part, out) { got += part.length; tell(Math.min(1, got / all)); out.enqueue(part); } });
+    return new Response(res.body.pipeThrough(count).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  };
   const buf = await pull().catch(() => wait(1500).then(pull)), len = new DataView(buf).getUint32(0, true), base = 4 + len;
   const info = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))), out = {};
   for (const [name, { shards: s, core: c }] of Object.entries(info)) {

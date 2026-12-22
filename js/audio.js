@@ -90,9 +90,11 @@ export class Sound {
       return true;
     } catch (error) {
       console.warn('소리를 시작하지 못했습니다.', error);
+      const able = this.#ctx?.audioWorklet;
+      if (this.#own && !this.#nodes) { this.#ctx?.close().catch(() => {}); this.#ctx = null; } // 다음에 누르면 처음부터 다시 받는다
       this.#on = false;
       this.#boot = null;
-      this.#status = '이 브라우저에서는 소리를 낼 수 없습니다';
+      this.#status = able ? '소리를 불러오지 못했습니다. 연결을 확인하고 다시 눌러 주세요.' : '이 브라우저에서는 소리를 낼 수 없습니다';
       return false;
     }
   }
@@ -243,7 +245,7 @@ export class Sound {
     const ctx = this.#ctx;
     const order = (name) => Math.abs((FIRST[name.replace(/\d+$/, '')] ?? -9) - Math.max(0, this.#p));
     const draw = this.#painter();
-    const [body] = await Promise.all([draw('body'), ctx.audioWorklet.addModule(near('worklet.js'))]);
+    const [body] = await Promise.all([draw('body'), ctx.audioWorklet.addModule(near('worklet.js'))]).catch((error) => { draw.end(); throw error; });
     this.#wire(body);
     this.#watch();
     (async () => {
@@ -276,11 +278,11 @@ export class Sound {
     let worker = null;
     try {
       worker = new Worker(near('render-worker.js'), { type: 'module' });
-      worker.onmessage = ({ data }) => { waiting.get(data.name)(data); waiting.delete(data.name); };
-      worker.onerror = () => { worker = null; for (const [name, done] of waiting) local(name).then(done); waiting.clear(); };
+      worker.onmessage = ({ data }) => { waiting.get(data.name)[0](data); waiting.delete(data.name); };
+      worker.onerror = () => { worker = null; for (const [name, [done, fail]] of waiting) local(name).then(done, fail); waiting.clear(); };
     } catch { /* 워커 없이 간다 */ }
     const draw = async (name) => dress(await (worker
-      ? new Promise((done) => { waiting.set(name, done); worker.postMessage({ name, rate: sampleRate }); })
+      ? new Promise((done, fail) => { waiting.set(name, [done, fail]); worker.postMessage({ name, rate: sampleRate }); })
       : local(name)));
     draw.end = () => worker?.terminate();
     return draw;

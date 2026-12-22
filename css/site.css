@@ -128,6 +128,9 @@ html.away body::after { content: '용이 작은 창에 나가 있습니다'; pos
 /* 글이 옆에 세로로 서는 장면에서는 귀띔이 맨 아래로 내려간다 */
 @media (min-height: 561px) { html:not(.at-work) #hint.foot { top: auto; bottom: calc(max(24px, var(--edge) * .8) + env(safe-area-inset-bottom)); } }
 
+/* 공방에서는 서랍을 덮지 않게 위쪽에 뜬다 */
+@media (min-height: 561px) and (min-width: 821px) { html.in-bench #hint { bottom: auto; top: calc(var(--edge) * .8); } }
+
 /* ── 지은 방법 ───────────────────────────── */
 #about { width: min(660px, 100% - 32px); max-height: min(86svh, 780px); padding: 0 32px 30px; border: 0; color: var(--ivory); background: linear-gradient(#1b110d, #0b0706); box-shadow: 0 0 0 1px var(--gold), 0 0 0 6px #0b0706, 0 0 0 7px rgba(230, 185, 112, .3), 0 40px 90px #000; overflow: auto; -webkit-user-select: text; user-select: text; } #about::backdrop { background: rgba(4, 3, 3, .72); }
 #about header { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; margin: 0 -32px 12px; padding: 20px 20px 12px 32px; background: linear-gradient(#1b110d 78%, transparent); } #about h2 { font: 400 28px/1.3 var(--serif); } #about h2:focus { outline: none; } #about .close { padding: 10px 14px; color: var(--gold); }
@@ -144,7 +147,8 @@ html.away body::after { content: '용이 작은 창에 나가 있습니다'; pos
   .bench > p:not(.colophon) { font-size: 15px; } #chest { gap: 5px; padding: 8px; margin-top: 12px; } .drawer { height: 82px; padding: 8px 2px 6px; } .drawer span { font-size: 11.5px; letter-spacing: -.03em; } .drawer svg { width: 30px; height: 30px; }
   #tool { --side: 14px; padding: 14px var(--side) 16px; } #tool.birth .grow { flex-basis: 128px; } .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; } .facts dd { font-size: 14.5px; line-height: 1.35; } #tool header { display: block; padding-right: 44px; margin-bottom: 10px; } #tool header p { margin-top: 3px; } .peek { width: 118px; right: 6px; } .swatches { gap: 5px; } .swatch { padding: 5px; font-size: 13px; }
 }
-@media (max-width: 350px) { .hero { padding-right: 50px; } input[type=date], input[type=time] { min-width: 0; padding-inline: 5px 0; letter-spacing: -.05em; } }
+.hold { touch-action: none; }
+@media (max-width: 350px) { #climb a[aria-current] b { display: none; } .left, .right { gap: 11px; } .copy p { line-height: 1.7; } .hero { padding-right: 50px; } input[type=date], input[type=time] { min-width: 0; padding-inline: 5px 0; letter-spacing: -.05em; } }
 /* 좁은 화면에서는 높이표가 오른쪽 서랍을 덮으므로 공방에서 감춘다 */
 @media (max-width: 1180px) { html.in-bench #climb { opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; } }
 /* 눕힌 휴대폰 */

@@ -31,12 +31,12 @@ export default async function name(t) {
   const { app, plate } = t, date = lunarDate(new Date()).text; let last = null, timer = 0, voice = null; t.note('쓰는 대로 자개 조각이 날아와 박힙니다. 글자는 이 기기 안에서만 쓰입니다.');
   const input = h('input', { type: 'text', maxLength: MAX, placeholder: '이름이나 바라는 말', 'aria-label': '새길 말', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'done', value: store.get('name') ?? '' });
   const carve = async (text, force) => { text = text.trim().replace(/\s+/g, ' ') || '용오름'; if (text === last && !force) return; last = text; await ready(text + date + '용'); if (t.closed || last !== text) return; plate.carve(carving(text, date), oval); app.sound?.shimmer(.8); app.sound?.bell(6, .5); };
-  plate.redo = () => { if (last) { const v = last; last = null; carve(v, true); } }; t.on(input, 'input', () => { clearTimeout(timer); timer = setTimeout(() => { store.set('name', input.value.trim()); carve(input.value); }, 420); }); t.on(input, 'keydown', e => { if (e.key === 'Enter' && !e.isComposing) { clearTimeout(timer); store.set('name', input.value.trim()); carve(input.value, true); if (app.input.touch) input.blur(); } });
+  const redo = plate.redo = () => { if (last) { const v = last; last = null; carve(v, true); } }; t.on(input, 'input', () => { clearTimeout(timer); timer = setTimeout(() => { store.set('name', input.value.trim()); carve(input.value); }, 420); }); t.on(input, 'keydown', e => { if (e.key === 'Enter' && !e.isComposing) { clearTimeout(timer); store.set('name', input.value.trim()); carve(input.value, true); if (app.input.touch) input.blur(); } });
   const mic = Voice.supported && h('button', { type: 'button', class: 'key', onclick: () => {
     if (voice?.on) return voice.stop(); voice = new Voice(); mic.textContent = '듣는 중, 말해 보세요'; mic.setAttribute('aria-pressed', 'true'); t.say('말소리는 글자로 바뀌는 동안 브라우저 회사의 서버를 거칠 수 있습니다.');
     voice.start({ onText: (v, final) => { input.value = v.slice(0, MAX); if (final) { store.set('name', input.value); carve(v.slice(0, MAX)); t.say(''); } }, onError: m => t.say(m), onEnd: () => { mic.textContent = '말로 새기기'; mic.setAttribute('aria-pressed', 'false'); } });
   } }, '말로 새기기');
   t.put(h('div', { class: 'row' }, h('div', { class: 'grow' }, input), mic, h('button', { type: 'button', class: 'key main', onclick: async () => { const { save } = await import('./keep.js'); save(t, `자개 ${last ?? '용오름'}`); } }, '그림으로 저장')));
   t.stage(plate); await carve(input.value); if (matchMedia('(pointer: fine)').matches) input.focus({ preventScroll: true });
-  return () => { clearTimeout(timer); voice?.stop(); plate.redo = null; };
+  return () => { clearTimeout(timer); voice?.stop(); if (plate.redo === redo) plate.redo = null; };   // 글꼴을 받는 사이에 다른 도구가 판을 넘겨받았을 수 있다
 }

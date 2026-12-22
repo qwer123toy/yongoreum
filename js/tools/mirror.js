@@ -37,5 +37,5 @@ export default async function mirror(t) {
   } }, '카메라 켜기');
   const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => { const f = file.files[0]; if (!f) return; try { const b = await createImageBitmap(f, { imageOrientation: 'from-image' }); if (t.closed) return; const k = Math.min(1, 900 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = Math.max(1, b.width * k); c.height = Math.max(1, b.height * k); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); b.close(); if (cam) lens.click(); pic = c; t.say(''); app.sound?.bell(8, .6); } catch { t.say('이 파일은 그림으로 열 수 없습니다. 다른 사진을 골라 주세요.'); } file.value = ''; } });
   t.put(h('div', { class: 'row' }, lens, h('button', { type: 'button', class: 'key', onclick: () => file.click() }, '사진 고르기'), file, h('button', { type: 'button', class: 'key', onclick: async () => { const { save } = await import('./keep.js'); save(t, '자개 거울'); } }, '그림으로 저장')));
-  t.stage(plate); show(); return () => { cam?.release(); cam = null; plate.redo = null; };
+  t.stage(plate); show(); return () => { cam?.release(); cam = null; if (plate.redo === show) plate.redo = null; };
 }

@@ -6,6 +6,7 @@ import { DRAGON, FIGURES, ANTARES, STARS } from '../data/stars.js';
 import { horizonSky, starDirection, tale } from '../shapes/stars.js';
 import { HASH, NOISE, LIGHT } from '../core/glsl.js';
 import { U, shaderMesh, grid } from '../core/mesh.js';
+import { noise3 } from '../core/noise.js';
 
 const LAT = 37.57, LON = 126.98, RAD = Math.PI / 180, WAYS = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'], way = az => WAYS[Math.round(az / 45) % 8], v = new Vector3(), q = new Vector3();
 const toward = (alt, az, out) => out.set(Math.sin(az * RAD) * Math.cos(alt * RAD), Math.sin(alt * RAD), -Math.cos(az * RAD) * Math.cos(alt * RAD));
@@ -23,8 +24,13 @@ void main() { float fw = fwidth(vD), line = smoothstep(fw * 1.3, fw * .3, abs(vD
   }); m.renderOrder = 2; return m;
 }
 
+// 셰이더와 같은 식으로 구한 산줄기의 높이(도). 산에 가린 달과 별에는 이름표를 달지 않는다
+const RANGES = [[3.7, 64, 5.4, .6], [9.2, 46, 2.4, 1]], fbm = (x, y, z) => { let s = 0, a = .5; for (let i = 0; i < 4; i++) { s += a * noise3(x, y, z); x = x * 2.03 + 17.1; y = y * 2.03 + 17.1; z = z * 2.03 + 17.1; a *= .5; } return s; };
+const RIDGE = Float32Array.from({ length: 720 }, (_, i) => { const x = Math.cos(i * RAD / 2), y = Math.sin(i * RAD / 2); return Math.max(...RANGES.map(([seed, , lift]) => lift + 9.5 * (fbm(x * 3.1, y * 3.1, seed) * .8 + .35 * (1 - Math.abs(noise3(x * 6.3, y * 6.3, seed + 4) * 2 - 1)) ** 2 + .09 * noise3(x * 34, y * 34, seed) + .035 * noise3(x * 110, y * 110, seed) - .45))); });
+const clear = (alt, az) => alt > RIDGE[Math.round(((az % 360 + 360) % 360) * 2) % 720], seen = u => clear(Math.asin(u.y) / RAD, Math.atan2(u.x, -u.z) / RAD);
+
 export default async function birth(t) {
-  const { app, world: w, director: d } = t, eye = new Vector3(0, 100, 0), aim = new Vector3(), rings = [mountains(w.light, 3.7, 64, 5.4, .6), mountains(w.light, 9.2, 46, 2.4, 1)]; let now = new Date(), st = 0, az = 180, pitch = 24, yaw = 180, tilt = 24, spin = 0, moonAt = null, vis = 0; t.note('한국에서 태어난 날과 시각을 넣어 주세요. 이 기기 안에서만 계산합니다.');
+  const { app, world: w, director: d } = t, eye = new Vector3(0, 100, 0), aim = new Vector3(), rings = RANGES.map(r => mountains(w.light, ...r)); let now = new Date(), st = 0, az = 180, pitch = 24, yaw = 180, tilt = 24, spin = 0, moonAt = null, vis = 0; t.note('한국에서 태어난 날과 시각을 넣어 주세요. 이 기기 안에서만 계산합니다.');
   const sky = m => horizonSky(m, st, LAT); await Promise.all(rings.map(r => w.renderer.compileAsync(r, w.camera, w.scene))); const drop = () => { app.labels.clear('night'); for (const r of rings) { r.geometry.dispose(); r.material.dispose(); } }; if (t.closed) return drop();
   const point = { alt: 0, az: 0 }, sunAt = new Vector3(), moonDir = new Vector3();
   // 달의 밝은 쪽은 늘 해를 향한다
@@ -37,8 +43,8 @@ export default async function birth(t) {
     after() { placeMoon(); }, leave() { for (const r of rings) { r.removeFromParent(); r.geometry.dispose(); r.material.dispose(); } for (const m of [w.moon.mesh, w.moon.halo]) m.quaternion.identity(); w.moon.u.uPhase.value = moon(new Date()).phase; w.moon.u.uTilt.value = -.35; d.look = null; },
   };
   const first = set(new Date()); if (first.hart.alt > -12) turn(first.hart.az, 24); else if (first.moon.alt > 5) turn(first.moon.az, Math.min(48, Math.max(20, first.moon.alt))); az = yaw; pitch = tilt;
-  const label = f => ({ at: out => starDirection(f.stars[0], d.sky, out).multiplyScalar(96).add(eye), up: () => starDirection(f.stars[0], d.sky, q).y > .06, text: f.name, sub: f.part ?? f.modern, tale: tale(f) });
-  app.labels.set('night', [...DRAGON.map(label), ...FIGURES.map(label), { at: out => starDirection(ANTARES, d.sky, out).multiplyScalar(96).add(eye), up: () => starDirection(ANTARES, d.sky, q).y > .06, text: '용의 심장', cls: 'heart', dx: 'calc(-100% - 16px)', tale: tale(DRAGON[4]) }, { at: out => toward(moonAt.alt, moonAt.az, out).multiplyScalar(88).add(eye), up: () => moonAt.alt > 0, text: '달', dx: '40px' }, ...WAYS.map((n, i) => ({ at: out => toward(8.5, i * 45, out).multiplyScalar(44).add(eye), text: n, cls: i % 2 ? 'compass sub' : 'compass', dx: '-50%' }))]);
+  const label = f => ({ at: out => starDirection(f.stars[0], d.sky, out).multiplyScalar(96).add(eye), up: () => seen(starDirection(f.stars[0], d.sky, q)), text: f.name, sub: f.part ?? f.modern, tale: tale(f) });
+  app.labels.set('night', [...DRAGON.map(label), ...FIGURES.map(label), { at: out => starDirection(ANTARES, d.sky, out).multiplyScalar(96).add(eye), up: () => seen(starDirection(ANTARES, d.sky, q)), text: '용의 심장', cls: 'heart', dx: 'calc(-100% - 16px)', tale: tale(DRAGON[4]) }, { at: out => toward(moonAt.alt, moonAt.az, out).multiplyScalar(88).add(eye), up: () => clear(moonAt.alt, moonAt.az), text: '달', dx: '40px' }, ...WAYS.map((n, i) => ({ at: out => toward(8.5, i * 45, out).multiplyScalar(44).add(eye), text: n, cls: i % 2 ? 'compass sub' : 'compass', dx: '-50%' }))]);
   await new Promise(ok => app.cut(() => { if (!t.closed) { app.fixed = 6.1; d.look = sky; w.scene.add(...rings); d.enter(stage); stage.k = 1; } ok(); })); if (t.closed) return drop();
   // 도구판에 반쯤 가리는 이름은 내지 않는다
   t.every(() => { const half = Math.min(760, innerWidth) / 2, mid = innerWidth / 2; app.labels.update('night', vis > .85, { left: mid - half, right: mid + half, top: innerHeight - t.plate.floor - 6, bottom: innerHeight }); });

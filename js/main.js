@@ -25,7 +25,7 @@ async function boot() {
   if (!canPaint(probe) || !window.DecompressionStream) return flat('필요한 기능이 없는 브라우저');
   const guest = Q.has('link'), lost = +(tab.get('lost') || 0), tier = pick(probe, Q.get('q') ?? (lost > 1 ? 'low' : guest ? 'mid' : null)); probe.getExtension('WEBGL_lose_context')?.loseContext();
   if (!guest) root.classList.add('warm');   // 여는 화면 뒤에서 이야기 글과 서랍장을 미리 한 번 그려 둔다. 처음 나타날 때 멈칫하지 않는다
-  const creatures = import('./shards/creatures.js').then(m => m.loadCreatures(new URL('../assets/creatures.bin', import.meta.url)));
+  const creatures = import('./shards/creatures.js').then(m => m.loadCreatures(new URL('../assets/creatures.bin', import.meta.url), v => { if (!got) draw(.14 + .3 * v); }));   // 가장 큰 파일이라 받은 만큼 선을 잇는다
   const [{ World }, { App }, beasts] = await Promise.all([import('./world/world.js'), import('./app/app.js'), creatures]); got = true; draw(.45); label.textContent = '자개를 깎는 중'; await paint();
   const world = new World(canvas, beasts, tier), app = new App(world, { Pace, Hud, calm: calmQuery.matches }); draw(.62); label.textContent = `자개 ${hangul(world.shards.count)} 조각을 펴는 중`; await paint();
   app.guest = guest; await app.prepare(v => draw(.62 + .38 * v)); draw(1); await wait(guest ? 0 : store.get('seen') ? 250 : 650);

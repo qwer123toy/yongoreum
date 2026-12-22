@@ -15,9 +15,10 @@ export class SoundButton {
   // 켜고 끄는 일은 한 번에 하나만 한다. 하는 중에 또 부르면 그 일이 끝나기를 함께 기다린다
   toggle(on = !this.app.sound?.on) { return this.busy ??= this.#flip(on).finally(() => { this.busy = null; }); }
   async #flip(on) {
-    const { app } = this, back = this.text.textContent === '소리 끄기'; this.el.setAttribute('aria-pressed', String(on)); this.text.textContent = on ? (back ? '소리 끄기' : '소리 준비 중') : '소리 켜기'; store.set('sound', on ? 1 : 0);
-    try { if (on) { if (!this.Sound) await this.#load(); app.sound ??= new this.Sound(); app.sound.away = () => app.away; const ok = await app.sound.start(); this.text.textContent = ok ? '소리 끄기' : '소리 켜기'; if (!ok) { this.el.setAttribute('aria-pressed', 'false'); app.hud.hint(app.sound.status, { once: false }); } } else app.sound?.stop(); }
-    catch (e) { console.warn(e); this.text.textContent = '소리 켜기'; this.el.setAttribute('aria-pressed', 'false'); app.hud.hint('소리를 불러오지 못했습니다', { once: false }); }
+    const { app } = this, back = this.text.textContent === '소리 끄기'; this.el.setAttribute('aria-pressed', String(on)); this.text.textContent = on ? (back ? '소리 끄기' : '소리 준비 중') : '소리 켜기'; store.set('sound', on ? 1 : 0); if (this.failed) { this.failed = false; app.hud.hint(null); }
+    const sorry = text => { this.failed = true; this.text.textContent = '소리 켜기'; this.el.setAttribute('aria-pressed', 'false'); app.hud.hint(text, { once: false }); };
+    try { if (on) { if (!this.Sound) await this.#load(); app.sound ??= new this.Sound(); app.sound.away = () => app.away; if (await app.sound.start()) this.text.textContent = '소리 끄기'; else sorry(app.sound.status); } else app.sound?.stop(); }
+    catch (e) { console.warn(e); sorry('소리를 불러오지 못했습니다. 연결을 확인하고 다시 눌러 주세요.'); }
   }
   // 도구가 소리를 써야 할 때: 켜져 있지 않으면 켠다
   async need() { if (this.busy) await this.busy; if (!this.app.sound?.on) await this.toggle(true); return !!this.app.sound?.on; }

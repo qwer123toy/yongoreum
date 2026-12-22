@@ -6,8 +6,8 @@ import { Strings, GUEUM } from '../world/strings.js';
 const KEYS = ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'BracketLeft', 'BracketRight'], v = new Vector3();
 
 export default async function gayageum(t) {
-  const { app, world: w } = t, fine = matchMedia('(pointer: fine)').matches, s = new Strings(w.light, w.camera); s.u.uPixel = w.shards.material.uniforms.uPixel; s.wires.material.uniforms.uPixel = s.u.uPixel; w.clocks.push(s.u);
-  await w.renderer.compileAsync(s.group, w.camera, w.scene); if (t.closed) return s.dispose(); w.scene.add(s.group); t.note(fine ? '줄 위로 마우스를 스쳐 보세요. 자판 Q부터 ]까지가 열두 줄입니다.' : '줄 위를 손가락으로 쓸어 보세요.');
+  const { app, world: w } = t, fine = matchMedia('(pointer: fine)').matches, s = new Strings(w.light, w.camera); s.u.uPixel = w.shards.material.uniforms.uPixel; s.wires.material.uniforms.uPixel = s.u.uPixel;
+  await w.renderer.compileAsync(s.group, w.camera, w.scene); if (t.closed) return s.dispose(); w.clocks.push(s.u); w.scene.add(s.group); t.note(fine ? '줄 위로 마우스를 스쳐 보세요. 자판 Q부터 ]까지가 열두 줄입니다.' : '줄 위를 손가락으로 쓸어 보세요.');
   const eye = s.eye, aim = new Vector3(), last = { x: 0, y: 5, z: -14, k: 0 }; let shape = 0, song = null;
   t.stage({
     frame(asp) { const fov = asp < .92 ? 58 : 40; if (Math.abs(asp - shape) > .004) { shape = asp; s.layout(asp, fov); } 

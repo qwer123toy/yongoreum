@@ -21,7 +21,7 @@ function sign(g, W, H) {
 }
 const hang = (t, cls, pic) => { t.body.parentElement.querySelector('.photo')?.remove(); const el = h('figure', { class: cls }, pic); t.body.parentElement.append(el); return el; };
 const polaroid = (t, cv) => { const w = 176, k = w / Math.max(cv.width, cv.height * 1.1), c = h('canvas', { width: cv.width * k | 0, height: cv.height * k | 0 }); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height); const el = hang(t, 'photo', c); setTimeout(() => el.remove(), 5200); };
-const spread = (t, cv) => { const room = t.body.parentElement.getBoundingClientRect().top - 46, k = Math.min(1, innerWidth * .78 / cv.width, Math.max(130, room) / cv.height); hang(t, 'photo whole', h('img', { src: cv.toDataURL('image/jpeg', .93), alt: '찍은 사진', width: Math.round(cv.width * k), height: Math.round(cv.height * k) })); };
+const spread = (t, cv) => { const room = t.body.parentElement.getBoundingClientRect().top - 46, k = Math.min(1, innerWidth * .78 / cv.width, Math.max(130, room) / cv.height); const el = hang(t, 'photo whole', h('img', { onclick: () => { el.remove(); t.say(''); }, src: cv.toDataURL('image/jpeg', .93), alt: '찍은 사진', width: Math.round(cv.width * k), height: Math.round(cv.height * k) })); };
 
 // 장면을 바꾸는 장막이 걷힌 뒤에 찍는다
 const clear = async app => { while (app.curtain) await wait(40); };
@@ -31,7 +31,7 @@ let busy = 0;
 export async function save(t, title, how) { if (performance.now() < busy) return; busy = performance.now() + 20000; try { await take(t, title, how); } finally { busy = 0; } }
 async function take(t, title, { portrait = false } = {}) {
   const { app } = t; await clear(app); if (t.closed) return; const low = app.world.tier.name === 'low', asp = app.width / app.height; await document.fonts.load('400 20px "Song Myung"', '용').catch(() => {}); let W, H; if (portrait) { W = low ? 900 : 1290; H = low ? 1950 : 2796; } else { W = low ? 1600 : 2560; H = Math.round(W / asp); if (H > W) { H = low ? 1700 : 2560; W = Math.round(H * asp); } }
-  const cv = app.shoot(W, H); sign(cv.getContext('2d'), W, H); app.sound?.bell(10, .7); if (caged()) { t.say('사진을 길게 눌러 저장하세요. 저장할 수 없으면 크롬이나 사파리에서 이 주소를 열어 주세요.'); return spread(t, cv); } t.say('사진을 만드는 중입니다'); polaroid(t, cv); const blob = await new Promise(ok => cv.toBlob(ok, 'image/png')); if (!blob) return t.say('사진을 만들지 못했습니다. 창을 조금 줄이고 다시 찍어 보세요.'); const said = await give(blob, title, 'png'); if (!t.closed) t.say(`${W}×${H} 사진을 ${said}`);
+  const cv = app.shoot(W, H); sign(cv.getContext('2d'), W, H); app.sound?.bell(10, .7); if (caged()) { t.say('사진을 길게 눌러 저장하세요. 가볍게 누르면 닫힙니다. 저장할 수 없으면 크롬이나 사파리에서 이 주소를 열어 주세요.'); return spread(t, cv); } t.say('사진을 만드는 중입니다'); polaroid(t, cv); const blob = await new Promise(ok => cv.toBlob(ok, 'image/png')); if (!blob) return t.say('사진을 만들지 못했습니다. 창을 조금 줄이고 다시 찍어 보세요.'); const said = await give(blob, title, 'png'); if (!t.closed) t.say(`${W}×${H} 사진을 ${said}`);
 }
 
 export default async function keep(t) {
