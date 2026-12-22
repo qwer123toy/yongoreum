@@ -44,7 +44,7 @@ export class App {
     if (top) { d.dawn = 0; w.spine.lead.place(new Vector3(-3, -13, -13), new Vector3(0, 1, .05)); w.goal.set(-3, -1, -13); w.shards.scatter((i, p, vel, o) => { const a = Math.random() * 6.283, r = 3 + 46 * Math.sqrt(Math.random()); p.set([Math.cos(a) * r, -5.5 - Math.random() * 2, Math.sin(a) * r - 12, -Math.random() * .9], o); vel.set([0, 5 + 9 * Math.random(), 0, 0], o); }); }
     $('#intro').classList.add('gone'); setTimeout(() => $('#intro').remove(), 1700);
     // 여는 순서는 그려진 시간을 따른다. 가려진 탭에서 열렸으면 보이기 시작한 때부터 이어진다
-    let seen = 0; const cue = dt => { seen += dt; if (root.classList.contains('wait') && (seen > (top ? 3.3 : .3) || this.scroll.p > .3)) root.classList.remove('wait'); if (seen < 7.6) return; this.hooks.delete(cue); if (home && !this.bench.now && this.scroll.p < .3) this.hud.hint(matchMedia('(pointer: coarse)').matches ? '화면을 짚으면 용이 여의주를 쫓아옵니다' : '여의주를 움직여 보세요. 용이 쫓아옵니다', { id: 'pearl' }); }; this.hooks.add(cue);
+    let seen = 0; const cue = dt => { seen += dt; if (root.classList.contains('wait') && (seen > (top ? 3.3 : .3) || this.scroll.p > .3)) root.classList.remove('wait'); if (seen < 7.6 || this.hud.grave) return; this.hooks.delete(cue); if (home && !this.bench.now && this.scroll.p < .3) this.hud.hint(matchMedia('(pointer: coarse)').matches ? '화면을 짚으면 용이 여의주를 쫓아옵니다' : '여의주를 움직여 보세요. 용이 쫓아옵니다', { id: 'pearl' }); }; this.hooks.add(cue);
     this.run(window);
   }
   // 그리는 박자를 win 의 화면에 맞춘다. 작은 창으로 나가면 그 창이 박자를 준다.

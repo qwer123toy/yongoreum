@@ -11,7 +11,7 @@ const DRAGON = '<path d="M-7-9-3-16-2-9H2L3-16 7-9 6-3 11 2 5 3 3 11 0 7-3 11-5 
 export class Hud {
   constructor(scroll) {
     this.copies = $$('.copy').map(el => { const [a, b] = el.dataset.on.split(' ').map(Number); return { el, a, b, on: false }; }); this.links = $$('#climb a').map(el => ({ el, p: +el.dataset.p })); this.scroll = scroll;
-    this.rail = $('.rail b'); this.mark = $('.mark'); this.markSvg = $('.mark svg'); this.hintEl = $('#hint'); this.said = new Set(); this.queue = 0; this.current = null; this.beast = null; const box = this.rail.parentElement, size = () => { this.tall = box.offsetHeight; }; size(); new ResizeObserver(size).observe(box);
+    this.rail = $('.rail b'); this.mark = $('.mark'); this.markSvg = $('.mark svg'); this.hintEl = $('#hint'); this.said = new Set(); this.queue = this.until = 0; this.current = null; this.beast = null; const box = this.rail.parentElement, size = () => { this.tall = box.offsetHeight; }; size(); new ResizeObserver(size).observe(box);
     for (const a of $$('a[href^="#"]')) a.addEventListener('click', e => { const p = +(a.dataset.p ?? $(`#climb a[href="${a.getAttribute('href')}"]`)?.dataset.p); if (Number.isNaN(p)) return; e.preventDefault(); if (this.leave?.()) a.focus({ preventScroll: true }); this.scroll.go(p, this.calm); history.replaceState(null, '', a.getAttribute('href')); });
     // 글쇠로 옮겨 다닐 때: 보이지 않는 장면의 단추에 닿으면 그 장면으로 간다
     // 창을 떠났다 돌아오면 같은 자리에 초점이 다시 잡힌다. 그것은 옮겨 간 것이 아니므로 장면을 바꾸지 않는다
@@ -26,9 +26,10 @@ export class Hud {
   }
   // 지금 떠 있는 글이 차지한 자리. 별 이름은 이 자리를 비켜 간다
   room() { if (this.box) return this.box; const el = this.copies.find(c => c.on)?.el.firstElementChild?.parentElement; if (!el || !el.matches('.left, .right')) return this.box = { left: 0, right: 0 }; const r = el.getBoundingClientRect(), k = parseFloat(getComputedStyle(el).paddingLeft) - 14; return this.box = { left: r.left + k, right: r.right - k, top: r.top + k, bottom: r.bottom - k }; }
-  // 한 번 한 말은 되풀이하지 않는다
+  // 한 번 한 말은 되풀이하지 않는다. 꼭 알릴 말(once: false)이 떠 있는 동안에는 도움말이 기다린다
+  get grave() { return performance.now() < this.until; }
   hint(text, { id = text, once = true, hold = 5200, force = false } = {}) {
-    if (!text) { clearTimeout(this.queue); this.hintEl.classList.remove('on'); return; } if (once && (this.said.has(id) || (!force && store.get('hint.' + id)))) return; this.said.add(id); if (once) store.set('hint.' + id, 1);
+    if (!text) { clearTimeout(this.queue); this.until = 0; this.hintEl.classList.remove('on'); return; } if (once && (this.grave || this.said.has(id) || (!force && store.get('hint.' + id)))) return; this.said.add(id); if (once) store.set('hint.' + id, 1); this.until = once ? 0 : performance.now() + hold;
     clearTimeout(this.queue); this.hintEl.textContent = text; this.hintAt = this.p; this.hintEl.classList.toggle('foot', (this.p > .5 && this.p < 4.7) || (this.p > 5.7 && this.p < 6.5)); this.hintEl.classList.add('on'); this.queue = setTimeout(() => this.hintEl.classList.remove('on'), hold);
   }
   // leaving: 먼 장면으로 건너뛰는 중. 장막이 덮이는 동안 앞 글을 먼저 거둔다
